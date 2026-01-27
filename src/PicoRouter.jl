@@ -122,24 +122,19 @@ PicoRouters.add_route!(pico_router, "hello", hello_handler)
 PicoRouters.add_route!(pico_router, "users/:id", user_handler)
 PicoRouters.add_route!(pico_router, "users/:id/update/:action", user_handler)
 
-println("--- Testing ---")
-
-m1 = PicoRouters.match_route(pico_router, "hello")
+m1 = PicoRouters.match_route(pico_router, "/hello")
 println("GET /hello -> Status: $(m1.status) (Expected 200)")
 
-m2 = PicoRouters.match_route(pico_router, "users/12345")
+m2 = PicoRouters.match_route(pico_router, "/users/12345")
 println("GET /users/12345 -> Status: $(m2.status), Params: $(m2.params)")
 
 m3 = PicoRouters.match_route(pico_router, "/users/99/update")
 println("POST /users/99/update -> Status: $(m3.status), Params: $(m3.params)")
 
-m4 = PicoRouters.match_route(pico_router, "/users/123/delete")
-println("GET /users/123/delete -> Status: $(m4.status) (Expected 404)")
-
-m5 = PicoRouters.match_route(pico_router, "/users/99/update/activate")
-println("POST /users/99/update/activate -> Status: $(m5.status), Params: $(m5.params)")
+m4 = PicoRouters.match_route(pico_router, "/users/99/update/activate")
+println("POST /users/99/update/activate -> Status: $(m4.status), Params: $(m4.params)")
 
 using BenchmarkTools
 
-@benchmark PicoRouters.match_route(pico_router, "/users/12345")
-@benchmark PicoRouters.match_route(pico_router, "/users/99/update/activate")
+@benchmark PicoRouters.match_route($pico_router, "/users/12345")
+@benchmark PicoRouters.match_route($pico_router, "/users/99/update/activate")

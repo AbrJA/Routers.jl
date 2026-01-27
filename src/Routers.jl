@@ -1,7 +1,5 @@
 module Routers
 
-using FunctionWrappers: FunctionWrapper
-
 struct Response
     code::Int
     headers::String
@@ -24,21 +22,19 @@ struct IdResponse
     payload::Response
 end
 
-const Handler = FunctionWrapper{Response,Tuple{Request,Dict{String,String}}}
-
 abstract type Route end
 
 mutable struct Node <: Route
     static::Dict{String,Node}                # static children
     dynamic::Union{Nothing,Node}             # parameter child
     param::Union{Nothing,String}             # parameter name
-    handlers::Dict{Symbol,Handler}          # HTTP verb → handler
-    Node() = new(Dict{String,Node}(), nothing, nothing, Dict{Symbol,Handler}())
+    handlers::Dict{Symbol,Function}          # HTTP verb → handler
+    Node() = new(Dict{String,Node}(), nothing, nothing, Dict{Symbol,Function}())
 end
 
 struct Fixed <: Route
-    handlers::Dict{Symbol,Handler}
-    Fixed() = new(Dict{Symbol,Handler}())
+    handlers::Dict{Symbol,Function}
+    Fixed() = new(Dict{Symbol,Function}())
 end
 
 struct Router
@@ -48,7 +44,7 @@ struct Router
 end
 
 struct Matched
-    handler::Dict{Symbol,Handler}
+    handler::Dict{Symbol,Function}
     params::Dict{String,String}
 end
 
@@ -107,7 +103,7 @@ end
 
 const VALID_METHODS = Set([:get, :post, :put, :delete])
 
-function route!(router::Router, method::Symbol, path::AbstractString, fun::Function)
+function route!(router::Router, method::Symbol, path::AbstractString, handler::Function)
     if method ∉ VALID_METHODS
         error("Invalid HTTP method: $method")
     end
@@ -115,7 +111,7 @@ function route!(router::Router, method::Symbol, path::AbstractString, fun::Funct
         if !haskey(router.fixed, path)
             router.fixed[path] = Fixed()
         end
-        router.fixed[path].handlers[method] = Handler(fun)
+        router.fixed[path].handlers[method] = handler
         return router
     end
     segments = eachsplit(path, '/'; keepempty=false)
@@ -142,17 +138,20 @@ function route!(router::Router, method::Symbol, path::AbstractString, fun::Funct
         end
     end
     # Attach handler at final node
-    node.handlers[method] = Handler(fun)
+    node.handlers[method] = handler
     return router
 end
 
 function (@main)(args::Vector{String})::Cint
     router = Router()
-    route!(router, :get, "/hello", (req, params) -> Response(200, "Content-Type: text/plain\r\n", "Hello, World!"))
-    route!(router, :get, "/users/:id", (req, params) -> Response(200, "Content-Type: text/plain\r\n", "User ID: $(params["id"])"))
-    matched = match_route(router, :get, "/users/123")
+    hello(req::Request, params::Dict{String,String}) = Response(200, "Content-Type: text/plain\r\n", "Hello, World!")
+    users(req::Request, params::Dict{String,String}) = Response(200, "Content-Type: text/plain\r\n", "User ID: $(params["id"])")
+    route!(router, :get, "/hello", hello)
+    route!(router, :get, "/users/:id", users)
+    matched = match_route(router, :get, "/users/1235")
     if matched !== nothing
         println(Core.stdout, "Matched user route successfully")
+        println(Core.stdout, join(values(matched.params), ", "))
     end
     return 0
 end
